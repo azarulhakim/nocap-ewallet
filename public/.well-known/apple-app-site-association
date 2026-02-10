@@ -1,0 +1,45 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "TEAM_ID.life.nocap.ewallet"
+        ],
+        "components": [
+          {
+            "/": "/auth/*",
+            "comment": "Authentication routes"
+          },
+          {
+            "/": "/member/*",
+            "comment": "Member routes"
+          },
+          {
+            "/": "/merchant/*",
+            "comment": "Merchant routes"
+          }
+        ],
+        "paths": [
+          "/auth/*",
+          "/member/*",
+          "/merchant/*",
+          "NOT /robots.txt",
+          "NOT /sitemap.xml",
+          "NOT /manifest.json",
+          "NOT /.well-known/*"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAM_ID.life.nocap.ewallet"
+    ]
+  },
+  "activitycontinuation": {
+    "apps": [
+      "TEAM_ID.life.nocap.ewallet"
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+# ============================================================
+# Nocap E-Wallet — Docker Compose (Production)
+# Domain: nocap.life
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# This file extends docker-compose.yml with:
+#   - Resource limits (CPU, memory)
+#   - Security hardening (read-only filesystem, no-new-privileges)
+#   - Production logging
+#   - Restart policies
+#   - Watchtower for automatic image updates (optional)
+# ============================================================
+
+services:
+  # ----------------------------------------------------------
+  # Nginx — Production Overrides
+  # ----------------------------------------------------------
+  web:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+    environment:
+      - DOMAIN=${DOMAIN:-nocap.life}
+      - TZ=${TZ:-Asia/Kuala_Lumpur}
+    # Security hardening
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=100M
+      - /var/run:size=1M
+      - /tmp:size=50M
+    volumes:
+      # SSL certificates (shared with Certbot)
+      - certbot-conf:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+      # Nginx logs (persist across restarts)
+      - nginx-logs:/var/log/nginx
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "10"
+        tag: "nocap-web"
+
+  # ----------------------------------------------------------
+  # Certbot — Production Overrides
+  # ----------------------------------------------------------
+  certbot:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+        reservations:
+          cpus: "0.1"
+          memory: 32M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+        tag: "nocap-certbot"
+
+  # ----------------------------------------------------------
+  # Watchtower — Automatic Container Updates (Optional)
+  # Monitors for new Docker image versions and auto-updates
+  # ----------------------------------------------------------
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: nocap-watchtower
+    restart: always
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=86400
+      - WATCHTOWER_INCLUDE_STOPPED=false
+      - WATCHTOWER_MONITOR_ONLY=${WATCHTOWER_MONITOR_ONLY:-false}
+      - WATCHTOWER_NOTIFICATIONS=${WATCHTOWER_NOTIFICATIONS:-}
+      - WATCHTOWER_NOTIFICATION_URL=${WATCHTOWER_NOTIFICATION_URL:-}
+      - TZ=${TZ:-Asia/Kuala_Lumpur}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+    networks:
+      - nocap-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+        tag: "nocap-watchtower"
+    profiles:
+      - monitoring

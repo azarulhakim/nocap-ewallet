@@ -1,0 +1,98 @@
+# ============================================================
+# Nocap E-Wallet — Docker Compose (Development / Staging)
+# Domain: nocap.life
+#
+# Usage:
+#   docker compose up -d --build
+#   docker compose logs -f
+#   docker compose down
+#
+# This file sets up:
+#   1. Nginx web server (serves the Expo SPA)
+#   2. Certbot (automatic SSL certificate management)
+# ============================================================
+
+services:
+  # ----------------------------------------------------------
+  # Nginx — Web Server
+  # ----------------------------------------------------------
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_ENV: production
+        TZ: UTC
+    container_name: nocap-web
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:-nocap.life}
+      - TZ=${TZ:-UTC}
+    volumes:
+      # SSL certificates (shared with Certbot)
+      - certbot-conf:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+      # Nginx logs (persist across restarts)
+      - nginx-logs:/var/log/nginx
+    networks:
+      - nocap-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ----------------------------------------------------------
+  # Certbot — SSL Certificate Manager
+  # ----------------------------------------------------------
+  certbot:
+    image: certbot/certbot:latest
+    container_name: nocap-certbot
+    restart: unless-stopped
+    volumes:
+      # SSL certificates (shared with Nginx)
+      - certbot-conf:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    # Renew certificates every 12 hours
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done;'"
+    networks:
+      - nocap-network
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+# ----------------------------------------------------------
+# Volumes
+# ----------------------------------------------------------
+volumes:
+  certbot-conf:
+    driver: local
+    name: nocap-certbot-conf
+  certbot-www:
+    driver: local
+    name: nocap-certbot-www
+  nginx-logs:
+    driver: local
+    name: nocap-nginx-logs
+
+# ----------------------------------------------------------
+# Networks
+# ----------------------------------------------------------
+networks:
+  nocap-network:
+    driver: bridge
+    name: nocap-network

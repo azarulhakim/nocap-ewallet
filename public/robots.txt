@@ -1,0 +1,24 @@
+# Nocap E-Wallet - https://nocap.life
+# Robots.txt
+
+User-agent: *
+Allow: /
+Allow: /auth/login
+Allow: /auth/register
+Allow: /auth/merchant-register
+Allow: /auth/forgot-password
+
+# Disallow private/authenticated areas
+Disallow: /member/
+Disallow: /merchant/
+Disallow: /admin/
+
+# Disallow API and internal routes
+Disallow: /api/
+Disallow: /_expo/
+
+# Crawl-delay for polite crawling
+Crawl-delay: 1
+
+# Sitemap location
+Sitemap: https://nocap.life/sitemap.xml
